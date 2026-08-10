@@ -1,0 +1,15 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-gradient-to-br from-emerald-50 via-white to-emerald-100 text-slate-800 antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}

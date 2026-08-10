@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id       Int     @id @default(autoincrement())
+  name     String
+  email    String  @unique
+  password String
+  role     String
+  grade    String?
+  initials String?
+
+  @@map("users")
+}
+
+model Student {
+  id       Int     @id @default(autoincrement())
+  name     String
+  grade    String
+  guardian String
+  status   String
+  email    String?
+  attendance Float?
+
+  attendanceRecords Attendance[] @relation("StudentAttendance")
+  fees              Fee[]        @relation("StudentFee")
+  grades            Grade[]      @relation("StudentGrade")
+
+  @@map("students")
+}
+
+model Teacher {
+  id        Int     @id @default(autoincrement())
+  name      String
+  subject   String
+  experience Int
+  status    String
+  email     String?
+  department String?
+
+  @@map("teachers")
+}
+
+model Announcement {
+  id     Int    @id @default(autoincrement())
+  title  String
+  detail String
+
+  @@map("announcements")
+}
+
+model Assignment {
+  id        Int      @id @default(autoincrement())
+  title     String
+  subject   String
+  dueDate   String   @map("due_date")
+  status    String
+  teacher   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("assignments")
+}
+
+model Attendance {
+  id         Int      @id @default(autoincrement())
+  student    Student  @relation("StudentAttendance", fields: [studentId], references: [id])
+  studentId  Int      @map("student_id")
+  status     String
+  recordedOn DateTime @map("recorded_on")
+
+  @@map("attendance")
+}
+
+model Fee {
+  id        Int      @id @default(autoincrement())
+  student   Student  @relation("StudentFee", fields: [studentId], references: [id])
+  studentId Int      @map("student_id")
+  amount    Float
+  status    String
+  dueDate   String   @map("due_date")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("fees")
+}
+
+model Grade {
+  id        Int      @id @default(autoincrement())
+  student   Student  @relation("StudentGrade", fields: [studentId], references: [id])
+  studentId Int      @map("student_id")
+  subject   String
+  score     Int
+
+  @@map("grades")
+}

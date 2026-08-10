@@ -1,20 +1,70 @@
 # School Management System
 
-A simple, responsive school management dashboard built with plain HTML, CSS, and JavaScript. It includes:
+A full-stack school management system with a React frontend and Express + Prisma backend.
 
-- student enrollment and roster management
-- teacher directory and staffing info
-- attendance tracking
-- class schedule and events
-- finance overview
+## Features
 
-## Run locally
+- Student management
+- Teacher directory
+- Announcements
+- Attendance tracking
+- Assignment management
+- Fee tracking
+- Dashboard and analytics UI
 
-Open the project in a browser directly from the workspace, or serve it with a simple local server:
+## Local development
+
+### 1) Backend
 
 ```bash
-cd /Users/mac/Desktop/dev/schoolms
-python3 -m http.server 8000
+cd /Users/mac/Desktop/dev/schoolms/backend
+npm install
+npm run dev
 ```
 
-Then visit http://localhost:8000.
+Backend runs at:
+- http://localhost:5001
+
+### 2) Frontend
+
+```bash
+cd /Users/mac/Desktop/dev/schoolms/web
+npm install
+npm run dev
+```
+
+Frontend runs at:
+- http://localhost:3000
+
+### 3) Full app with Docker
+
+From the project root:
+
+```bash
+docker compose up --build
+```
+
+Then open:
+- Frontend: http://localhost:3000
+- Backend: http://localhost:5001
+
+### 4) Production build
+
+```bash
+cd /Users/mac/Desktop/dev/schoolms/web
+npm run build
+```
+
+### 5) Prisma database
+
+```bash
+cd /Users/mac/Desktop/dev/schoolms/backend
+npx prisma migrate dev
+```
+
+Or push schema changes directly:
+
+```bash
+cd /Users/mac/Desktop/dev/schoolms/backend
+npx prisma db push
+```

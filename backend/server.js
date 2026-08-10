@@ -1,5 +1,6 @@
 import express from 'express';
 import path from 'path';
+import fs from 'fs';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
@@ -194,8 +195,24 @@ app.post('/api/fees', async (req, res) => {
   });
 });
 
-app.use(express.static(path.join(__dirname, 'dist')));
-app.get('*', (_req, res) => res.sendFile(path.join(__dirname, 'dist', 'index.html')));
+const distPath = path.join(__dirname, 'dist');
+const indexFile = path.join(distPath, 'index.html');
+
+if (fs.existsSync(indexFile)) {
+  app.use(express.static(distPath));
+  app.get('*', (_req, res) => res.sendFile(indexFile));
+} else {
+  app.get('*', (req, res) => {
+    if (req.path.startsWith('/api/')) {
+      return res.status(404).json({ error: 'API route not found' });
+    }
+
+    res.status(404).json({
+      error: 'Frontend build not found',
+      hint: 'Run the frontend build or use the Next.js app on port 3000.'
+    });
+  });
+}
 
 const port = process.env.PORT || 5001;
 app.listen(port, () => console.log(`API running on http://localhost:${port}`));

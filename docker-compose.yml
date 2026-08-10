@@ -1,0 +1,23 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    working_dir: /app/backend
+    ports:
+      - '5001:5001'
+    environment:
+      PORT: 5001
+      DATABASE_URL: "file:../db/schoolms.db"
+    # Using Dockerfile CMD for container runtime
+
+  web:
+    build:
+      context: ./web
+    working_dir: /app/web
+    ports:
+      - '3000:3000'
+    environment:
+      VITE_API_PROXY: http://backend:5001
+    depends_on:
+      - backend
+    # Using Dockerfile CMD for container runtime
