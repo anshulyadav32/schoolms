@@ -16,25 +16,33 @@ export default function App() {
   const [announcements, setAnnouncements] = useState([]);
   const [attendance, setAttendance] = useState([]);
   const [grades, setGrades] = useState([]);
+  const [assignments, setAssignments] = useState([]);
+  const [fees, setFees] = useState([]);
   const [form, setForm] = useState({ name: '', grade: '', guardian: '' });
   const [announcementForm, setAnnouncementForm] = useState({ title: '', detail: '' });
+  const [assignmentForm, setAssignmentForm] = useState({ title: '', subject: 'Mathematics', dueDate: '2026-08-20', teacher: 'Maya Patel' });
+  const [feeForm, setFeeForm] = useState({ studentId: '', amount: '', dueDate: '2026-08-20', status: 'Pending' });
   const [loginForm, setLoginForm] = useState({ email: 'ava@student.edu', password: 'student123' });
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
 
   const loadData = async () => {
-    const [studentsRes, teachersRes, announcementsRes, attendanceRes, gradesRes] = await Promise.all([
+    const [studentsRes, teachersRes, announcementsRes, attendanceRes, gradesRes, assignmentsRes, feesRes] = await Promise.all([
       fetch('/api/students').then(res => res.json()),
       fetch('/api/teachers').then(res => res.json()),
       fetch('/api/announcements').then(res => res.json()),
       fetch('/api/attendance').then(res => res.json()),
-      fetch('/api/grades').then(res => res.json())
+      fetch('/api/grades').then(res => res.json()),
+      fetch('/api/assignments').then(res => res.json()),
+      fetch('/api/fees').then(res => res.json())
     ]);
     setStudents(studentsRes);
     setTeachers(teachersRes);
     setAnnouncements(announcementsRes);
     setAttendance(attendanceRes);
     setGrades(gradesRes);
+    setAssignments(assignmentsRes);
+    setFees(feesRes);
   };
 
   useEffect(() => {
@@ -43,14 +51,20 @@ export default function App() {
     }
   }, [user]);
 
+  useEffect(() => {
+    if (students.length && !feeForm.studentId) {
+      setFeeForm(prev => ({ ...prev, studentId: String(students[0].id) }));
+    }
+  }, [students, feeForm.studentId]);
+
   const navItems = useMemo(() => {
     if (user?.role === 'student') {
-      return ['Dashboard', 'My classes', 'Attendance', 'Grades', 'Fees'];
+      return ['Dashboard', 'My classes', 'Attendance', 'Grades', 'Assignments', 'Fees'];
     }
     if (user?.role === 'teacher') {
-      return ['Dashboard', 'Students', 'Attendance', 'Grades', 'Fees'];
+      return ['Dashboard', 'Students', 'Attendance', 'Grades', 'Assignments', 'Fees'];
     }
-    return ['Dashboard', 'Students', 'Attendance', 'Grades', 'Fees', 'Teachers'];
+    return ['Dashboard', 'Students', 'Attendance', 'Grades', 'Assignments', 'Fees', 'Teachers'];
   }, [user]);
 
   const handleLogin = async (event) => {
@@ -105,6 +119,43 @@ export default function App() {
       setAnnouncements(prev => [created, ...prev]);
       setAnnouncementForm({ title: '', detail: '' });
       setStatus('Announcement posted');
+    }
+  };
+
+  const handleAddAssignment = async (event) => {
+    event.preventDefault();
+    const response = await fetch('/api/assignments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(assignmentForm)
+    });
+
+    if (response.ok) {
+      const created = await response.json();
+      setAssignments(prev => [created, ...prev]);
+      setAssignmentForm({ title: '', subject: 'Mathematics', dueDate: '2026-08-20', teacher: 'Maya Patel' });
+      setStatus('Assignment saved');
+    }
+  };
+
+  const handleAddFee = async (event) => {
+    event.preventDefault();
+    const response = await fetch('/api/fees', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        studentId: feeForm.studentId,
+        amount: feeForm.amount,
+        status: feeForm.status,
+        dueDate: feeForm.dueDate
+      })
+    });
+
+    if (response.ok) {
+      const created = await response.json();
+      setFees(prev => [created, ...prev]);
+      setFeeForm(prev => ({ ...prev, amount: '', dueDate: '2026-08-20' }));
+      setStatus('Fee record saved');
     }
   };
 
@@ -204,6 +255,8 @@ export default function App() {
                 <li>Students enrolled: {students.length}</li>
                 <li>Teachers active: {teachers.length}</li>
                 <li>Attendance updates: {attendance.length}</li>
+                <li>Assignments due: {assignments.length}</li>
+                <li>Pending fees: {fees.filter(fee => fee.status === 'Pending').length}</li>
               </ul>
             </article>
             <article className="card">
@@ -270,11 +323,37 @@ export default function App() {
             <h4>Grades</h4>
             {grades.map(grade => (
               <div key={grade.id} className="list-row">
-                <strong>{grade.name}</strong>
+                <strong>{grade.studentName || 'Student'}</strong>
                 <span>{grade.subject}: {grade.score}%</span>
               </div>
             ))}
           </article>
+        )}
+
+        {activeView === 'Assignments' && (
+          <div className="card-grid single-column">
+            {(user.role === 'admin' || user.role === 'teacher') && (
+              <article className="card">
+                <h4>Create assignment</h4>
+                <form onSubmit={handleAddAssignment} className="form-stack">
+                  <input value={assignmentForm.title} onChange={e => setAssignmentForm({ ...assignmentForm, title: e.target.value })} placeholder="Assignment title" required />
+                  <input value={assignmentForm.subject} onChange={e => setAssignmentForm({ ...assignmentForm, subject: e.target.value })} placeholder="Subject" required />
+                  <input type="date" value={assignmentForm.dueDate} onChange={e => setAssignmentForm({ ...assignmentForm, dueDate: e.target.value })} required />
+                  <input value={assignmentForm.teacher} onChange={e => setAssignmentForm({ ...assignmentForm, teacher: e.target.value })} placeholder="Teacher" required />
+                  <button className="primary-btn" type="submit">Save assignment</button>
+                </form>
+              </article>
+            )}
+            <article className="card">
+              <h4>Assignments</h4>
+              {assignments.map(item => (
+                <div key={item.id} className="list-row">
+                  <strong>{item.title}</strong>
+                  <span>{item.subject} • {item.dueDate}</span>
+                </div>
+              ))}
+            </article>
+          </div>
         )}
 
         {activeView === 'Teachers' && (
@@ -290,11 +369,37 @@ export default function App() {
         )}
 
         {activeView === 'Fees' && (
-          <article className="card">
-            <h4>Fee status</h4>
-            <div className="list-row"><strong>Collected</strong><span>$42,860</span></div>
-            <div className="list-row"><strong>Pending</strong><span>3 families</span></div>
-          </article>
+          <div className="card-grid single-column">
+            {(user.role === 'admin' || user.role === 'teacher') && (
+              <article className="card">
+                <h4>Add fee entry</h4>
+                <form onSubmit={handleAddFee} className="form-stack">
+                  <select value={feeForm.studentId} onChange={e => setFeeForm({ ...feeForm, studentId: e.target.value })} required>
+                    <option value="">Select student</option>
+                    {students.map(student => (
+                      <option key={student.id} value={student.id}>{student.name}</option>
+                    ))}
+                  </select>
+                  <input type="number" min="0" value={feeForm.amount} onChange={e => setFeeForm({ ...feeForm, amount: e.target.value })} placeholder="Amount" required />
+                  <input type="date" value={feeForm.dueDate} onChange={e => setFeeForm({ ...feeForm, dueDate: e.target.value })} required />
+                  <select value={feeForm.status} onChange={e => setFeeForm({ ...feeForm, status: e.target.value })}>
+                    <option value="Pending">Pending</option>
+                    <option value="Paid">Paid</option>
+                  </select>
+                  <button className="primary-btn" type="submit">Save fee</button>
+                </form>
+              </article>
+            )}
+            <article className="card">
+              <h4>Fee status</h4>
+              {fees.map(fee => (
+                <div key={fee.id} className="list-row">
+                  <strong>{fee.studentName}</strong>
+                  <span>{fee.status} • ${Number(fee.amount).toLocaleString()} • {fee.dueDate}</span>
+                </div>
+              ))}
+            </article>
+          </div>
         )}
 
         {activeView === 'My classes' && (

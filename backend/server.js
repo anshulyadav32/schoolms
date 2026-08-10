@@ -1,0 +1,201 @@
+import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import dotenv from 'dotenv';
+import { PrismaClient } from '@prisma/client';
+
+dotenv.config();
+const prisma = new PrismaClient();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const app = express();
+app.use(express.json());
+
+app.get('/api/health', (_req, res) => res.json({ ok: true }));
+
+app.post('/api/auth/login', async (req, res) => {
+  const { email, password } = req.body;
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password are required' });
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { email }
+  });
+
+  if (!user || user.password !== password) {
+    return res.status(401).json({ error: 'Invalid credentials' });
+  }
+
+  const { password: _, ...safeUser } = user;
+  res.json(safeUser);
+});
+
+app.get('/api/students', async (_req, res) => {
+  const students = await prisma.student.findMany({
+    orderBy: { id: 'desc' }
+  });
+  res.json(students);
+});
+
+app.post('/api/students', async (req, res) => {
+  const { name, grade, guardian, status = 'Present', email = null, attendance = 0 } = req.body;
+
+  const student = await prisma.student.create({
+    data: { name, grade, guardian, status, email, attendance: Number(attendance) }
+  });
+
+  res.status(201).json(student);
+});
+
+app.get('/api/teachers', async (_req, res) => {
+  const teachers = await prisma.teacher.findMany({
+    orderBy: { id: 'desc' }
+  });
+  res.json(teachers);
+});
+
+app.get('/api/announcements', async (_req, res) => {
+  const announcements = await prisma.announcement.findMany({
+    orderBy: { id: 'desc' }
+  });
+  res.json(announcements);
+});
+
+app.post('/api/announcements', async (req, res) => {
+  const { title, detail } = req.body;
+  const announcement = await prisma.announcement.create({
+    data: { title, detail }
+  });
+  res.status(201).json(announcement);
+});
+
+app.get('/api/attendance', async (_req, res) => {
+  const records = await prisma.attendance.findMany({
+    orderBy: { id: 'desc' },
+    include: {
+      student: {
+        select: { id: true, name: true, grade: true }
+      }
+    }
+  });
+
+  res.json(records.map((record) => ({
+    id: record.id,
+    studentId: record.studentId,
+    status: record.status,
+    recordedOn: record.recordedOn,
+    studentName: record.student.name,
+    studentGrade: record.student.grade
+  })));
+});
+
+app.post('/api/attendance', async (req, res) => {
+  const { studentId, status } = req.body;
+  const attendance = await prisma.attendance.create({
+    data: {
+      studentId: Number(studentId),
+      status,
+      recordedOn: new Date()
+    }
+  });
+
+  res.status(201).json(attendance);
+});
+
+app.get('/api/grades', async (_req, res) => {
+  const grades = await prisma.grade.findMany({
+    orderBy: { id: 'desc' },
+    include: {
+      student: {
+        select: { id: true, name: true }
+      }
+    }
+  });
+
+  res.json(grades.map((grade) => ({
+    id: grade.id,
+    subject: grade.subject,
+    score: grade.score,
+    studentId: grade.studentId,
+    studentName: grade.student.name
+  })));
+});
+
+app.get('/api/assignments', async (_req, res) => {
+  const assignments = await prisma.assignment.findMany({
+    orderBy: { id: 'desc' }
+  });
+
+  res.json(assignments);
+});
+
+app.post('/api/assignments', async (req, res) => {
+  const { title, subject, dueDate, status = 'Upcoming', teacher = 'School Team' } = req.body;
+
+  if (!title || !subject || !dueDate) {
+    return res.status(400).json({ error: 'Title, subject, and due date are required' });
+  }
+
+  const assignment = await prisma.assignment.create({
+    data: { title, subject, dueDate, status, teacher }
+  });
+
+  res.status(201).json(assignment);
+});
+
+app.get('/api/fees', async (_req, res) => {
+  const fees = await prisma.fee.findMany({
+    orderBy: { id: 'desc' },
+    include: {
+      student: {
+        select: { id: true, name: true, grade: true }
+      }
+    }
+  });
+
+  res.json(fees.map((fee) => ({
+    id: fee.id,
+    studentId: fee.studentId,
+    studentName: fee.student.name,
+    studentGrade: fee.student.grade,
+    amount: fee.amount,
+    status: fee.status,
+    dueDate: fee.dueDate
+  })));
+});
+
+app.post('/api/fees', async (req, res) => {
+  const { studentId, amount, status = 'Pending', dueDate } = req.body;
+
+  if (!studentId || !amount || !dueDate) {
+    return res.status(400).json({ error: 'Student, amount, and due date are required' });
+  }
+
+  const fee = await prisma.fee.create({
+    data: {
+      studentId: Number(studentId),
+      amount: Number(amount),
+      status,
+      dueDate
+    }
+  });
+
+  const student = await prisma.student.findUnique({
+    where: { id: Number(studentId) },
+    select: { id: true, name: true, grade: true }
+  });
+
+  res.status(201).json({
+    ...fee,
+    studentName: student?.name,
+    studentGrade: student?.grade
+  });
+});
+
+app.use(express.static(path.join(__dirname, 'dist')));
+app.get('*', (_req, res) => res.sendFile(path.join(__dirname, 'dist', 'index.html')));
+
+const port = process.env.PORT || 5001;
+app.listen(port, () => console.log(`API running on http://localhost:${port}`));

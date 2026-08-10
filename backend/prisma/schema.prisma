@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int     @id @default(autoincrement())
+  name      String
+  email     String  @unique
+  password  String
+  role      String
+  grade     String?
+  initials  String?
+}
+
+model Student {
+  id                Int       @id @default(autoincrement())
+  name              String
+  grade             String
+  guardian          String
+  status            String
+  email             String?
+  attendance        Float?
+  attendanceRecords Attendance[]
+  fees              Fee[]
+  grades            Grade[]
+}
+
+model Teacher {
+  id         Int     @id @default(autoincrement())
+  name       String
+  subject    String
+  experience Int
+  status     String
+  email      String?
+  department String?
+}
+
+model Announcement {
+  id     Int    @id @default(autoincrement())
+  title  String
+  detail String
+}
+
+model Assignment {
+  id        Int      @id @default(autoincrement())
+  title     String
+  subject   String
+  dueDate   String
+  status    String
+  teacher   String
+  createdAt DateTime @default(now())
+}
+
+model Attendance {
+  id         Int      @id @default(autoincrement())
+  student    Student  @relation(fields: [studentId], references: [id])
+  studentId  Int
+  status     String
+  recordedOn DateTime
+}
+
+model Fee {
+  id        Int      @id @default(autoincrement())
+  student   Student  @relation(fields: [studentId], references: [id])
+  studentId Int
+  amount    Float
+  status    String
+  dueDate   String
+  createdAt DateTime @default(now())
+}
+
+model Grade {
+  id        Int      @id @default(autoincrement())
+  student   Student  @relation(fields: [studentId], references: [id])
+  studentId Int
+  subject   String
+  score     Int
+}

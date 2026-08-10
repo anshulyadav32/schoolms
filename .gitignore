@@ -1,8 +1,9 @@
 node_modules/
-dist/
+web/node_modules/
+backend/node_modules/
 .DS_Store
 .env
 *.log
 schoolms.db
-.vscode/
-.idea/
+web/dist/
+db/*.db
