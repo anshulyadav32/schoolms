@@ -13,3 +13,14 @@ body {
 * {
   box-sizing: border-box;
 }
+
+/* Soft shadow used across the app */
+.shadow-soft {
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.08);
+}
+
+/* Mobile helpers to ensure buttons and cards span full width when needed */
+@media (max-width: 640px) {
+  .responsive-stack { display: flex; flex-direction: column; gap: 12px; }
+  .responsive-full { width: 100%; }
+}
