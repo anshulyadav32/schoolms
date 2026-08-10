@@ -1,3 +1,5 @@
+import { requireAuthentication, requireRole } from '@/lib/auth';
+
 let testCopies = [
   { title: 'Unit Test - Algebra', subject: 'Mathematics', score: '92%', status: 'Checked' },
   { title: 'Essay Review', subject: 'English', score: '88%', status: 'Reviewed' },
@@ -7,11 +9,17 @@ let testCopies = [
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request) {
+  const session = requireAuthentication(request);
+  if (session instanceof Response) return session;
+
   return Response.json(testCopies);
 }
 
 export async function POST(request) {
+  const session = requireRole(request, ['admin', 'teacher']);
+  if (session instanceof Response) return session;
+
   const body = await request.json();
   const item = {
     title: body.title || 'New test',

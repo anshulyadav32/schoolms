@@ -1,3 +1,5 @@
+import { requireAuthentication } from '@/lib/auth';
+
 const defaultTimetable = [
   { day: 'Monday', slots: ['Math • 9:00 AM', 'English • 11:00 AM', 'Science • 2:00 PM'] },
   { day: 'Tuesday', slots: ['Physics • 9:30 AM', 'Art • 1:00 PM', 'Computer Science • 3:00 PM'] },
@@ -8,6 +10,9 @@ const defaultTimetable = [
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request) {
+  const session = requireAuthentication(request);
+  if (session instanceof Response) return session;
+
   return Response.json(defaultTimetable);
 }

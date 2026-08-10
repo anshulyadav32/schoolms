@@ -1,5 +1,12 @@
+import crypto from 'crypto';
 import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
+
+const hashPassword = (password) => {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+};
 
 async function main() {
   const userCount = await prisma.user.count();
@@ -10,9 +17,9 @@ async function main() {
 
   await prisma.user.createMany({
     data: [
-      { name: 'Ava Wilson', email: 'ava@student.edu', password: 'student123', role: 'student', grade: 'Grade 10A', initials: 'AW' },
-      { name: 'Maya Patel', email: 'maya@teacher.edu', password: 'teacher123', role: 'teacher', grade: 'Mathematics', initials: 'MP' },
-      { name: 'Alex Morgan', email: 'admin@school.edu', password: 'admin123', role: 'admin', grade: 'Administration', initials: 'AM' }
+      { name: 'Ava Wilson', email: 'ava@student.edu', password: hashPassword('student123'), role: 'student', grade: 'Grade 10A', initials: 'AW' },
+      { name: 'Maya Patel', email: 'maya@teacher.edu', password: hashPassword('teacher123'), role: 'teacher', grade: 'Mathematics', initials: 'MP' },
+      { name: 'Alex Morgan', email: 'admin@school.edu', password: hashPassword('admin123'), role: 'admin', grade: 'Administration', initials: 'AM' }
     ]
   });
 

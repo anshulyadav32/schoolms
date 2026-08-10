@@ -24,3 +24,13 @@ body {
   .responsive-stack { display: flex; flex-direction: column; gap: 12px; }
   .responsive-full { width: 100%; }
 }
+
+/* Typography polish */
+html { font-size: 16px; }
+h1 { font-size: clamp(1.25rem, 2.2vw, 1.75rem); }
+h2 { font-size: clamp(1.05rem, 1.8vw, 1.4rem); }
+h3 { font-size: clamp(1rem, 1.6vw, 1.2rem); }
+
+/* Ensure buttons grow on mobile */
+.rounded-full { transition: transform .12s ease; }
+.rounded-full:active { transform: scale(.98); }

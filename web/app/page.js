@@ -2,14 +2,6 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-const storedUser = () => {
-  try {
-    return JSON.parse(localStorage.getItem('schoolms-user') || 'null');
-  } catch {
-    return null;
-  }
-};
-
 const initialLoginForm = { email: 'ava@student.edu', password: 'student123' };
 
 const defaultSubjectList = [
@@ -82,9 +74,18 @@ export default function Page() {
   const [loginForm, setLoginForm] = useState(initialLoginForm);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
-    setUser(storedUser());
+    const loadUser = async () => {
+      const response = await fetch('/api/auth/me');
+      if (response.ok) {
+        const profile = await response.json();
+        setUser(profile);
+      }
+    };
+
+    loadUser();
   }, []);
 
   const loadData = async () => {
@@ -177,7 +178,6 @@ export default function Page() {
       return;
     }
 
-    localStorage.setItem('schoolms-user', JSON.stringify(payload));
     setUser(payload);
     setStatus('Signed in successfully');
   };
@@ -318,10 +318,10 @@ export default function Page() {
     }
   };
 
-  const logout = () => {
-    localStorage.removeItem('schoolms-user');
+  const logout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
     setUser(null);
-    setStatus('');
+    setStatus('Signed out');
   };
 
   if (!user) {
@@ -368,7 +368,7 @@ export default function Page() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 p-4 lg:grid-cols-[280px_minmax(0,1fr)] lg:p-6">
-        <aside className="rounded-3xl bg-emerald-900 p-5 text-white shadow-soft">
+        <aside className={`rounded-3xl bg-emerald-900 p-5 text-white shadow-soft ${sidebarOpen ? 'block' : 'hidden'} md:block`}>
           <div className="flex items-center gap-3">
             <div className="grid h-11 w-11 place-items-center rounded-xl bg-amber-300 text-lg font-black text-emerald-900">S</div>
             <div>
@@ -376,6 +376,8 @@ export default function Page() {
               <p className="text-sm text-emerald-100">Role-based portal</p>
             </div>
           </div>
+
+          <button onClick={() => setSidebarOpen(false)} className="mt-4 md:hidden rounded-md bg-white/10 px-3 py-2 text-xs">Close menu</button>
 
           <nav className="mt-8 space-y-2">
             {navItems.map((item) => (
@@ -396,6 +398,9 @@ export default function Page() {
 
         <main className="space-y-5">
           <header className="flex flex-col gap-4 rounded-3xl bg-white p-5 shadow-soft md:flex-row md:items-center md:justify-between">
+            <div className="flex items-center gap-3 md:hidden">
+              <button onClick={() => setSidebarOpen((s) => !s)} className="rounded-md bg-slate-100 px-3 py-2">☰</button>
+            </div>
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-700">Welcome back</p>
               <h2 className="mt-1 text-2xl font-bold">{activeView}</h2>

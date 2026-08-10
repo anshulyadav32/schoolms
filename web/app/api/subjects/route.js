@@ -1,3 +1,5 @@
+import { requireAuthentication } from '@/lib/auth';
+
 const defaultSubjects = [
   { name: 'Mathematics', teacher: 'Maya Patel', room: 'Room 204' },
   { name: 'English', teacher: 'Omar Hassan', room: 'Room 114' },
@@ -9,6 +11,9 @@ const defaultSubjects = [
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request) {
+  const session = requireAuthentication(request);
+  if (session instanceof Response) return session;
+
   return Response.json(defaultSubjects);
 }
