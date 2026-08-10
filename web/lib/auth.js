@@ -50,6 +50,13 @@ export const hashPassword = (password) => {
   return `${salt}:${derived}`;
 };
 
+export const generateOtp = () => String(Math.floor(100000 + Math.random() * 900000));
+
+export const otpIsValid = (user, otp) => {
+  if (!user || !otp || !user.otpCode || !user.otpExpiresAt) return false;
+  return user.otpCode === otp && new Date(user.otpExpiresAt) > new Date();
+};
+
 export const verifyPassword = (password, stored) => {
   if (!stored) return false;
   const [salt, key] = stored.split(':');

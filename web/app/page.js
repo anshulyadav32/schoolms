@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-const initialLoginForm = { email: 'ava@student.edu', password: 'student123' };
+const initialLoginForm = { identifier: 'ava@student.edu', password: 'student123', otp: '' };
+const initialResetForm = { identifier: 'ava@student.edu', otp: '', newPassword: '' };
 
 const defaultSubjectList = [
   { name: 'Mathematics', teacher: 'Maya Patel', room: 'Room 204' },
@@ -235,24 +236,99 @@ export default function Page() {
     return ['Dashboard', 'Students', 'Attendance', 'Grades', 'Tests', 'Syllabus', 'Assignments', 'Fees', 'Teachers', 'Transport'];
   }, [user]);
 
+  const createAuthPayload = (identifier) => {
+    const payload = {};
+    if (!identifier) return payload;
+    const trimmed = identifier.trim();
+    if (trimmed.includes('@')) {
+      payload.email = trimmed;
+    } else if (/^\d+$/.test(trimmed)) {
+      payload.phone = trimmed;
+    } else {
+      payload.username = trimmed;
+    }
+    return payload;
+  };
+
   const handleLogin = async (event) => {
     event.preventDefault();
     setError('');
+    setStatus('');
+
+    const payload = {
+      ...createAuthPayload(loginForm.identifier),
+      password: loginForm.password,
+      otp: loginForm.otp,
+    };
 
     const response = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(loginForm),
+      body: JSON.stringify(payload),
     });
 
-    const payload = await response.json();
+    const payloadJson = await response.json();
     if (!response.ok) {
-      setError(payload.error || 'Login failed');
+      setError(payloadJson.error || 'Login failed');
       return;
     }
 
-    setUser(payload);
+    setUser(payloadJson);
     setStatus('Signed in successfully');
+  };
+
+  const handleRequestOtp = async () => {
+    setStatus('');
+    setError('');
+    setResetStatus('');
+    setResetError('');
+
+    const payload = createAuthPayload(loginForm.identifier);
+    if (!payload.email && !payload.username && !payload.phone) {
+      setError('Enter email, username, or phone to request OTP');
+      return;
+    }
+
+    const response = await fetch('/api/auth/request-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    const result = await response.json();
+    if (!response.ok) {
+      setError(result.error || 'Unable to request OTP');
+      return;
+    }
+
+    setStatus('OTP requested. Check your email or phone for the code.');
+  };
+
+  const handleResetPassword = async (event) => {
+    event.preventDefault();
+    setResetError('');
+    setResetStatus('');
+
+    const payload = {
+      ...createAuthPayload(resetForm.identifier),
+      otp: resetForm.otp,
+      newPassword: resetForm.newPassword,
+    };
+
+    const response = await fetch('/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+
+    const result = await response.json();
+    if (!response.ok) {
+      setResetError(result.error || 'Unable to reset password');
+      return;
+    }
+
+    setResetStatus('Password updated successfully. You can login with the new password.');
+    setResetForm(initialResetForm);
   };
 
   const handleAddStudent = async (event) => {

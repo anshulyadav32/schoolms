@@ -27,6 +27,8 @@ export async function POST(request) {
     data: {
       name: body.name,
       grade: body.grade,
+      section: body.section,
+      subject: body.subject,
       guardian: body.guardian,
       status: body.status || 'Present',
       email: body.email,
@@ -34,4 +36,33 @@ export async function POST(request) {
     },
   });
   return Response.json(student, { status: 201 });
+}
+
+export async function PATCH(request) {
+  const session = requireRole(request, ['admin', 'teacher']);
+  if (session instanceof Response) return session;
+
+  const body = await request.json();
+  const studentId = Number(body.id);
+  if (!studentId) {
+    return Response.json({ error: 'Student id is required' }, { status: 400 });
+  }
+
+  const data = {
+    section: body.section,
+    subject: body.subject,
+    grade: body.grade,
+    guardian: body.guardian,
+    status: body.status,
+    email: body.email,
+    attendance: body.attendance !== undefined ? Number(body.attendance) : undefined,
+  };
+
+  const updateData = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
+  const student = await prisma.student.update({
+    where: { id: studentId },
+    data: updateData,
+  });
+
+  return Response.json(student);
 }

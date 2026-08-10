@@ -9,19 +9,27 @@ datasource db {
 }
 
 model User {
-  id        Int     @id @default(autoincrement())
-  name      String
-  email     String  @unique
-  password  String
-  role      String
-  grade     String?
-  initials  String?
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  username     String?  @unique
+  phone        String?  @unique
+  password     String
+  role         String
+  grade        String?
+  section      String?
+  profilePic   String?
+  initials     String?
+  otpCode      String?
+  otpExpiresAt DateTime?
 }
 
 model Student {
   id                Int       @id @default(autoincrement())
   name              String
   grade             String
+  section           String?
+  subject           String?
   guardian          String
   status            String
   email             String?

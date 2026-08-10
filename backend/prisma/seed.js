@@ -17,17 +17,17 @@ async function main() {
 
   await prisma.user.createMany({
     data: [
-      { name: 'Ava Wilson', email: 'ava@student.edu', password: hashPassword('student123'), role: 'student', grade: 'Grade 10A', initials: 'AW' },
-      { name: 'Maya Patel', email: 'maya@teacher.edu', password: hashPassword('teacher123'), role: 'teacher', grade: 'Mathematics', initials: 'MP' },
-      { name: 'Alex Morgan', email: 'admin@school.edu', password: hashPassword('admin123'), role: 'admin', grade: 'Administration', initials: 'AM' }
+      { name: 'Ava Wilson', email: 'ava@student.edu', username: 'ava.student', phone: '5550001111', password: hashPassword('student123'), role: 'student', grade: 'Grade 10A', section: '10A', profilePic: 'https://images.unsplash.com/photo-1502685104226-ee32379fefbe?auto=format&fit=facearea&facepad=4&w=256&h=256', initials: 'AW' },
+      { name: 'Maya Patel', email: 'maya@teacher.edu', username: 'maya.teacher', phone: '5550002222', password: hashPassword('teacher123'), role: 'teacher', grade: 'Mathematics', section: 'Math Dept', profilePic: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=facearea&facepad=4&w=256&h=256', initials: 'MP' },
+      { name: 'Alex Morgan', email: 'admin@school.edu', username: 'admin.school', phone: '5550003333', password: hashPassword('admin123'), role: 'admin', grade: 'Administration', section: 'Admin', profilePic: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=facearea&facepad=4&w=256&h=256', initials: 'AM' }
     ]
   });
 
   await prisma.student.createMany({
     data: [
-      { name: 'Ava Wilson', grade: 'Grade 10A', guardian: 'Mina Wilson', status: 'Present', email: 'ava@student.edu', attendance: 96 },
-      { name: 'Liam Carter', grade: 'Grade 10A', guardian: 'Noah Carter', status: 'Present', email: 'liam@student.edu', attendance: 92 },
-      { name: 'Sofia Martin', grade: 'Grade 10A', guardian: 'Elena Martin', status: 'Absent', email: 'sofia@student.edu', attendance: 89 }
+      { name: 'Ava Wilson', grade: 'Grade 10A', section: '10A', subject: 'Mathematics', guardian: 'Mina Wilson', status: 'Present', email: 'ava@student.edu', attendance: 96 },
+      { name: 'Liam Carter', grade: 'Grade 10A', section: '10A', subject: 'Physics', guardian: 'Noah Carter', status: 'Present', email: 'liam@student.edu', attendance: 92 },
+      { name: 'Sofia Martin', grade: 'Grade 10A', section: '10A', subject: 'English', guardian: 'Elena Martin', status: 'Absent', email: 'sofia@student.edu', attendance: 89 }
     ]
   });
 

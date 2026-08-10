@@ -27,21 +27,89 @@ const verifyPassword = (password, stored) => {
 };
 
 app.post('/api/auth/login', async (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) {
-    return res.status(400).json({ error: 'Email and password are required' });
+  const { email, username, phone, password, otp } = req.body;
+
+  if ((!password && !otp) || (!email && !username && !phone)) {
+    return res.status(400).json({ error: 'Identifier plus password or otp is required' });
   }
 
-  const user = await prisma.user.findUnique({
-    where: { email }
+  let user = null;
+  if (email) user = await prisma.user.findUnique({ where: { email } });
+  if (!user && username) user = await prisma.user.findUnique({ where: { username } });
+  if (!user && phone) user = await prisma.user.findUnique({ where: { phone } });
+
+  if (!user) {
+    return res.status(401).json({ error: 'Invalid login credentials' });
+  }
+
+  const passwordMatches = password ? verifyPassword(password, user.password) : false;
+  const otpMatches = otp && user.otpCode ? user.otpCode === otp && new Date(user.otpExpiresAt) > new Date() : false;
+
+  if (!passwordMatches && !otpMatches) {
+    return res.status(401).json({ error: 'Invalid credentials or expired otp' });
+  }
+
+  if (otpMatches && !passwordMatches) {
+    await prisma.user.update({ where: { id: user.id }, data: { otpCode: null, otpExpiresAt: null } });
+  }
+
+  const { password: _, otpCode, otpExpiresAt, ...safeUser } = user;
+  res.json(safeUser);
+});
+
+app.post('/api/auth/request-otp', async (req, res) => {
+  const { email, username, phone } = req.body;
+
+  if (!email && !username && !phone) {
+    return res.status(400).json({ error: 'Email, username, or phone is required' });
+  }
+
+  let user = null;
+  if (email) user = await prisma.user.findUnique({ where: { email } });
+  if (!user && username) user = await prisma.user.findUnique({ where: { username } });
+  if (!user && phone) user = await prisma.user.findUnique({ where: { phone } });
+
+  if (!user) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+
+  const otp = String(Math.floor(100000 + Math.random() * 900000));
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { otpCode: otp, otpExpiresAt: expiresAt },
   });
 
-  if (!user || !verifyPassword(password, user.password)) {
-    return res.status(401).json({ error: 'Invalid credentials' });
+  return res.json({ success: true, message: 'OTP generated. Use the received code to login.' });
+});
+
+app.post('/api/auth/reset-password', async (req, res) => {
+  const { email, username, phone, otp, newPassword } = req.body;
+
+  if (!otp || !newPassword || (!email && !username && !phone)) {
+    return res.status(400).json({ error: 'Identifier, otp, and newPassword are required' });
   }
 
-  const { password: _, ...safeUser } = user;
-  res.json(safeUser);
+  let user = null;
+  if (email) user = await prisma.user.findUnique({ where: { email } });
+  if (!user && username) user = await prisma.user.findUnique({ where: { username } });
+  if (!user && phone) user = await prisma.user.findUnique({ where: { phone } });
+
+  if (!user || user.otpCode !== otp || new Date(user.otpExpiresAt) <= new Date()) {
+    return res.status(401).json({ error: 'Invalid otp or expired code' });
+  }
+
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(newPassword, salt, 64).toString('hex');
+  const hashedPassword = `${salt}:${derived}`;
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { password: hashedPassword, otpCode: null, otpExpiresAt: null },
+  });
+
+  return res.json({ success: true, message: 'Password reset successful' });
 });
 
 app.get('/api/students', async (_req, res) => {
