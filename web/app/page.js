@@ -75,6 +75,7 @@ export default function Page() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const loadUser = async () => {
@@ -118,11 +119,83 @@ export default function Page() {
     setBusRoutes(transportRes);
   };
 
+  const loadDataForView = async (view) => {
+    if (!user) return;
+    setLoading(true);
+    try {
+      switch (view) {
+        case 'Students': {
+          const studentsRes = await fetch('/api/students').then((r) => r.json());
+          setStudents(studentsRes);
+          break;
+        }
+        case 'Attendance': {
+          const studentsRes = await fetch('/api/students').then((r) => r.json());
+          const attendanceRes = await fetch('/api/attendance').then((r) => r.json());
+          setStudents(studentsRes);
+          setAttendance(attendanceRes);
+          break;
+        }
+        case 'Grades': {
+          const gradesRes = await fetch('/api/grades').then((r) => r.json());
+          setGrades(gradesRes);
+          break;
+        }
+        case 'Tests': {
+          const testsRes = await fetch('/api/tests').then((r) => r.json());
+          setTestCopies(testsRes);
+          break;
+        }
+        case 'Syllabus': {
+          const syllabusRes = await fetch('/api/syllabus').then((r) => r.json());
+          setSyllabusCoverage(syllabusRes);
+          break;
+        }
+        case 'Assignments': {
+          const assignmentsRes = await fetch('/api/assignments').then((r) => r.json());
+          setAssignments(assignmentsRes);
+          break;
+        }
+        case 'Fees': {
+          const feesRes = await fetch('/api/fees').then((r) => r.json());
+          setFees(feesRes);
+          break;
+        }
+        case 'Transport': {
+          const transportRes = await fetch('/api/transport').then((r) => r.json());
+          setBusRoutes(transportRes);
+          break;
+        }
+        default: {
+          // Dashboard or other views: fetch small set
+          const [studentsRes, teachersRes, announcementsRes] = await Promise.all([
+            fetch('/api/students').then((r) => r.json()),
+            fetch('/api/teachers').then((r) => r.json()),
+            fetch('/api/announcements').then((r) => r.json()),
+          ]);
+          setStudents(studentsRes);
+          setTeachers(teachersRes);
+          setAnnouncements(announcementsRes);
+        }
+      }
+    } catch (e) {
+      console.error('loadDataForView error', e);
+      setError('Failed to load data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (user) {
-      loadData();
+      loadDataForView(activeView);
     }
   }, [user]);
+
+  useEffect(() => {
+    // when user switches active view, load only required data
+    if (user) loadDataForView(activeView);
+  }, [activeView, user]);
 
   useEffect(() => {
     if (students.length && !feeForm.studentId) {
@@ -425,6 +498,13 @@ export default function Page() {
           </section>
 
           {status && <p className="text-sm font-medium text-emerald-700">{status}</p>}
+
+          {loading && (
+            <div className="flex items-center gap-2">
+              <div className="spinner" aria-hidden />
+              <span className="text-sm text-slate-600">Loading...</span>
+            </div>
+          )}
 
           {activeView === 'Dashboard' && (
             <div className="grid gap-5 md:grid-cols-2">
