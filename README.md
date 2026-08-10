@@ -55,6 +55,29 @@ cd /Users/mac/Desktop/dev/schoolms/web
 npm run build
 ```
 
+### Docker: dev vs production
+
+- Dev (recommended while developing): mounts your local source into containers and runs the dev servers. It preserves a hot-reload experience for both backend and frontend.
+
+```bash
+# from project root
+docker compose -f docker-compose.yml -f docker-compose.override.yml up --build
+```
+
+- Production (build images with compiled assets and run without source mounts):
+
+```bash
+# build images with production steps
+docker compose build --no-cache
+# run detached
+docker compose up -d
+```
+
+Notes:
+- The `docker-compose.override.yml` file is used for developer convenience (mounts, dev `command:` overrides). Use only the base `docker-compose.yml` for deploying images built with `npm run build`.
+- If you previously committed build artifacts (e.g., `web/.next/`) they have been removed from tracking and are now in `.gitignore`.
+
+
 ### 5) Prisma database
 
 ```bash
