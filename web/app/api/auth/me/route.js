@@ -19,11 +19,13 @@ export async function PATCH(request) {
   if (session instanceof Response) return session;
 
   const body = await request.json();
-  const { name, username, email, phone, grade, section, profilePic, currentPassword, newPassword } = body || {};
+  let { name, username, email, phone, grade, section, profilePic, currentPassword, newPassword } = body || {};
 
   const user = await prisma.user.findUnique({ where: { id: session.sub } });
   if (!user) return Response.json({ error: 'User not found' }, { status: 404 });
 
+  // Store the incoming profile picture value directly in PostgreSQL.
+  // Data URLs and remote image URLs are both saved as text in the user row.
   const updateData = { name, username, email, phone, grade, section, profilePic };
 
   if (newPassword) {

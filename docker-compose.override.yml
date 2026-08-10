@@ -1,14 +1,10 @@
-version: '3.9'
-
 services:
   backend:
     volumes:
       - ./backend:/app/backend:delegated
       - /app/backend/node_modules
-    command: npm run dev
 
   web:
     volumes:
       - ./web:/app/web:delegated
       - /app/web/node_modules
-    command: npm run dev

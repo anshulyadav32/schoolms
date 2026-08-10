@@ -27,7 +27,18 @@ const verifyPassword = (password, stored) => {
 };
 
 app.post('/api/auth/login', async (req, res) => {
-  const { email, username, phone, password, otp } = req.body;
+  let { email, username, phone, password, otp, identifier } = req.body;
+
+  if (!email && !username && !phone && identifier) {
+    const trimmed = identifier.trim();
+    if (trimmed.includes('@')) {
+      email = trimmed;
+    } else if (/^\d+$/.test(trimmed)) {
+      phone = trimmed;
+    } else {
+      username = trimmed;
+    }
+  }
 
   if ((!password && !otp) || (!email && !username && !phone)) {
     return res.status(400).json({ error: 'Identifier plus password or otp is required' });
@@ -110,6 +121,54 @@ app.post('/api/auth/reset-password', async (req, res) => {
   });
 
   return res.json({ success: true, message: 'Password reset successful' });
+});
+
+// Profile and simple auth helpers
+app.get('/api/auth/me', async (_req, res) => {
+  try {
+    const id = _req.query.id;
+    let user = null;
+    if (id) user = await prisma.user.findUnique({ where: { id: Number(id) } });
+    if (!user) user = await prisma.user.findFirst({ where: { email: 'admin@school.edu' } });
+    if (!user) user = await prisma.user.findFirst();
+    if (!user) return res.status(404).json({ error: 'No user found' });
+    const { password: _, otpCode, otpExpiresAt, ...safeUser } = user;
+    res.json(safeUser);
+  } catch (e) {
+    res.status(500).json({ error: 'Failed to load profile' });
+  }
+});
+
+app.get('/api/auth/profile/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const user = await prisma.user.findUnique({ where: { id } });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    const { password: _, otpCode, otpExpiresAt, ...safeUser } = user;
+    res.json(safeUser);
+  } catch (e) {
+    res.status(500).json({ error: 'Failed to fetch profile' });
+  }
+});
+
+app.put('/api/auth/profile/:id', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const { username, profilePic } = req.body;
+    const data = {};
+    if (typeof username === 'string') data.username = username;
+    if (typeof profilePic === 'string') data.profilePic = profilePic;
+    const updated = await prisma.user.update({ where: { id }, data });
+    const { password: _, otpCode, otpExpiresAt, ...safeUser } = updated;
+    res.json(safeUser);
+  } catch (e) {
+    res.status(500).json({ error: 'Failed to update profile' });
+  }
+});
+
+app.post('/api/auth/logout', async (_req, res) => {
+  // no-op placeholder for logout in this simple demo
+  res.json({ success: true });
 });
 
 app.get('/api/students', async (_req, res) => {

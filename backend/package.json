@@ -9,12 +9,12 @@
     "seed": "node prisma/seed.js"
   },
   "dependencies": {
-    "@prisma/client": "^5.14.0",
+    "@prisma/client": "^5.22.0",
     "dotenv": "^16.3.1",
     "express": "^4.19.2",
     "pg": "^8.13.0"
   },
   "devDependencies": {
-    "prisma": "^5.14.0"
+    "prisma": "^5.22.0"
   }
 }

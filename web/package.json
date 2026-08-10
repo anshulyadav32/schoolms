@@ -2,20 +2,24 @@
   "name": "schoolms-web",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:e2e": "npx playwright test"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
     "next": "14.2.15",
     "prisma": "^5.22.0",
     "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react-dom": "18.3.1",
+    "react-easy-crop": "^4.7.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.42.0",
     "@types/node": "20.14.15",
     "@types/react": "18.3.3",
     "@types/react-dom": "18.3.0",

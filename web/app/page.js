@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+// Load react-easy-crop dynamically on client to avoid build-time module resolution in Docker
+const noop = () => null;
 
 const initialLoginForm = { identifier: 'ava@student.edu', password: 'student123', otp: '' };
 const initialResetForm = { identifier: 'ava@student.edu', otp: '', newPassword: '' };
@@ -78,12 +80,22 @@ export default function Page() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  // Profile editing state
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileForm, setProfileForm] = useState({ username: '', profilePic: '' });
+  // Upload/crop helper state
+  const [selectedImageFile, setSelectedImageFile] = useState(null);
+  const [previewSrc, setPreviewSrc] = useState('');
+  const [cropping, setCropping] = useState(false);
+  const fileInputRef = useRef(null);
+
   useEffect(() => {
     const loadUser = async () => {
       const response = await fetch('/api/auth/me');
       if (response.ok) {
         const profile = await response.json();
         setUser(profile);
+        setProfileForm({ username: profile.username || '', profilePic: profile.profilePic || '' });
       }
     };
 
@@ -331,6 +343,137 @@ export default function Page() {
     setResetForm(initialResetForm);
   };
 
+  // Handle profile save. Sends profileForm to the server; if profilePic is a data URL the server stores it directly in PostgreSQL.
+  const handleSaveProfile = async (event) => {
+    event && event.preventDefault && event.preventDefault();
+    if (!user) return;
+    setStatus('');
+    setError('');
+    try {
+      const response = await fetch(`/api/auth/me`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileForm),
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        setError(err.error || 'Failed to update profile');
+        return;
+      }
+      const updated = await response.json();
+      setUser(updated);
+      setProfileOpen(false);
+      setPreviewSrc('');
+      setSelectedImageFile(null);
+      setStatus('Profile updated');
+    } catch (e) {
+      console.error(e);
+      setError('Failed to update profile');
+    }
+  };
+
+  // File selection -> preview as data URL
+  const handleFileChange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    setSelectedImageFile(file);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result;
+      setPreviewSrc(result);
+      setProfileForm((prev) => ({ ...prev, profilePic: result }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Helper to create an Image element from a URL
+  const createImage = (url) => new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = (e) => reject(e);
+    img.src = url;
+  });
+
+  // Returns a data URL for the cropped area using a canvas
+  const getCroppedImg = async (imageSrc, pixelCrop) => {
+    const image = await createImage(imageSrc);
+    const canvas = document.createElement('canvas');
+    canvas.width = pixelCrop.width;
+    canvas.height = pixelCrop.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(
+      image,
+      pixelCrop.x,
+      pixelCrop.y,
+      pixelCrop.width,
+      pixelCrop.height,
+      0,
+      0,
+      pixelCrop.width,
+      pixelCrop.height
+    );
+    // Resize to 256x256
+    const outCanvas = document.createElement('canvas');
+    const outSize = 256;
+    outCanvas.width = outSize;
+    outCanvas.height = outSize;
+    const outCtx = outCanvas.getContext('2d');
+    outCtx.drawImage(canvas, 0, 0, outCanvas.width, outCanvas.height);
+    return outCanvas.toDataURL('image/png');
+  };
+
+  // Cropper states
+  const [CropperComponent, setCropperComponent] = useState(null);
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
+
+  // Dynamically import react-easy-crop on the client when we need it
+  useEffect(() => {
+    let mounted = true;
+    if (previewSrc && !CropperComponent) {
+      import('react-easy-crop')
+        .then((mod) => {
+          if (mounted) setCropperComponent(() => mod.default || mod);
+        })
+        .catch((err) => {
+          console.warn('react-easy-crop not available, falling back to simple crop', err);
+        });
+    }
+    return () => {
+      mounted = false;
+    };
+  }, [previewSrc, CropperComponent]);
+
+  const onCropComplete = useCallback((_, croppedPixels) => {
+    setCroppedAreaPixels(croppedPixels);
+  }, []);
+
+  const applyCropperCrop = async () => {
+    if (!previewSrc || !croppedAreaPixels) return;
+    try {
+      setCropping(true);
+      const dataUrl = await getCroppedImg(previewSrc, croppedAreaPixels);
+      setProfileForm((p) => ({ ...p, profilePic: dataUrl }));
+      setPreviewSrc('');
+      setSelectedImageFile(null);
+      setCrop({ x: 0, y: 0 });
+      setZoom(1);
+    } catch (err) {
+      console.error('Cropper failed', err);
+      setError('Failed to crop image');
+    } finally {
+      setCropping(false);
+    }
+  };
+
+  const handleToggleProfile = () => {
+    setProfileOpen((s) => !s);
+    // reset form to current user values
+    setProfileForm({ username: user?.username || '', profilePic: user?.profilePic || '' });
+  };
+
   const handleAddStudent = async (event) => {
     event.preventDefault();
     const response = await fetch('/api/students', {
@@ -483,9 +626,9 @@ export default function Page() {
 
           <form onSubmit={handleLogin} className="mt-6 space-y-3">
             <input
-              value={loginForm.email}
-              onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
-              placeholder="Email"
+              value={loginForm.identifier}
+              onChange={(e) => setLoginForm({ ...loginForm, identifier: e.target.value })}
+              placeholder="Email, username, or phone"
               className="w-full rounded-xl border border-slate-200 px-3 py-3 outline-none ring-0 focus:border-emerald-500"
               required
             />
@@ -503,9 +646,9 @@ export default function Page() {
           </form>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" onClick={() => setLoginForm({ email: 'ava@student.edu', password: 'student123' })} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">Student demo</button>
-            <button type="button" onClick={() => setLoginForm({ email: 'maya@teacher.edu', password: 'teacher123' })} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">Teacher demo</button>
-            <button type="button" onClick={() => setLoginForm({ email: 'admin@school.edu', password: 'admin123' })} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">Admin demo</button>
+            <button type="button" onClick={() => setLoginForm({ identifier: 'ava@student.edu', password: 'student123', otp: '' })} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">Student demo</button>
+            <button type="button" onClick={() => setLoginForm({ identifier: 'maya@teacher.edu', password: 'teacher123', otp: '' })} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">Teacher demo</button>
+            <button type="button" onClick={() => setLoginForm({ identifier: 'admin@school.edu', password: 'admin123', otp: '' })} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">Admin demo</button>
           </div>
 
           {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
@@ -555,13 +698,47 @@ export default function Page() {
               <h2 className="mt-1 text-2xl font-bold">{activeView}</h2>
             </div>
             <div className="flex items-center gap-3 rounded-full bg-slate-50 px-3 py-2">
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-emerald-700 text-sm font-bold text-white">{user.initials}</span>
-              <div>
-                <strong className="block text-sm">{user.name}</strong>
-                <small className="text-xs capitalize text-slate-500">{user.role}</small>
-              </div>
+             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-tr from-fuchsia-500 via-yellow-300 to-orange-500 p-[2px] shadow-sm">
+               <img src={user.profilePic || '/default-avatar.png'} alt="avatar" className="h-full w-full rounded-full border-2 border-white object-cover" />
+             </div>
+             <div>
+               <strong className="block text-sm">{user.name}</strong>
+               <small className="text-xs capitalize text-slate-500">{user.role}</small>
+             </div>
+             <div className="ml-3 flex gap-2">
+               <button onClick={handleToggleProfile} className="text-xs rounded-md border px-2 py-1">Edit profile</button>
+             </div>
             </div>
           </header>
+
+          {profileOpen && (
+            <div className="rounded-3xl bg-white p-4 shadow-soft">
+              <h4 className="text-sm font-semibold">Edit profile</h4>
+              <form onSubmit={handleSaveProfile} className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start">
+                <div className="flex flex-col gap-2">
+                  <input value={profileForm.username} onChange={(e) => setProfileForm({ ...profileForm, username: e.target.value })} placeholder="Username" className="rounded-xl border border-slate-200 px-3 py-2.5" />
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-tr from-fuchsia-500 via-yellow-300 to-orange-500 p-[2px] shadow-sm">
+                      <img src={profileForm.profilePic || '/default-avatar.png'} alt="preview" className="h-full w-full rounded-full border-2 border-white object-cover" />
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => fileInputRef.current?.click()} className="rounded-full bg-emerald-700 px-3 py-2 text-sm font-medium text-white">Upload image</button>
+                        <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+                      </div>
+                      <p className="text-sm text-slate-500">Choose a photo from your device or paste an image URL below.</p>
+                      <small className="text-xs text-slate-500">Paste an image URL below</small>
+                      <input value={profileForm.profilePic} onChange={(e) => setProfileForm({ ...profileForm, profilePic: e.target.value })} placeholder="Profile picture URL" className="rounded-xl border border-slate-200 px-3 py-2.5" />
+                    </div>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button type="submit" className="rounded-full bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white">Save</button>
+                  <button type="button" onClick={() => { setProfileOpen(false); setPreviewSrc(''); setSelectedImageFile(null); }} className="rounded-full border px-4 py-2.5 text-sm">Cancel</button>
+                </div>
+              </form>
+            </div>
+          )}
 
           <section className="flex flex-col gap-4 rounded-3xl bg-white p-5 shadow-soft md:flex-row md:items-center md:justify-between">
             <div>
